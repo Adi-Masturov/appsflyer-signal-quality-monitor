@@ -1,0 +1,522 @@
+{
+  "updatedAt": "2026-05-12T09:10:20.928Z",
+  "createdAt": "2026-05-10T16:57:22.973Z",
+  "id": "TbAF0fdnyYXiqH6v",
+  "name": "Partner Signal Quality Monitor — AppsFlyer",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "4012088a-3f38-44eb-8de2-7dc748603039",
+      "name": "API Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "af82c3d1-9b4e-4f2a-b1c5-7e3d0f891a62",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "partner-health-check-v2",
+        "responseMode": "responseNode",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "29f29a75-f068-417a-95ab-43d9e702d7ae",
+      "name": "Partner Health Scoring Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "jsCode": "function latencyScore(ms){if(ms<200)return 100;if(ms<500)return 80;if(ms<1000)return 50;return 0;}\nfunction calcScore(m){var base=((m.postback_delivery_rate*100)*0.30+(m.http_2xx_rate*100)*0.20+((1-m.mapping_error_rate)*100)*0.15+((1-m.missing_click_id_rate)*100)*0.10+latencyScore(m.avg_latency_ms)*0.10+(m.skan_compliance*100)*0.10+((1-m.fraud_rate)*100)*0.05);var penalty=0;if(m.ctit_median_seconds<6&&m.fraud_rate>0.08)penalty+=30;else if(m.ctit_median_seconds<10&&m.fraud_rate>0.05)penalty+=15;if(m.fraud_rate>0.10)penalty+=15;else if(m.fraud_rate>0.05)penalty+=8;if(m.postback_delivery_rate<0.80)penalty+=10;else if(m.postback_delivery_rate<0.85)penalty+=5;return Math.max(0,Math.round((base-penalty)*10)/10);}\nfunction getStatus(sc){if(sc>=85)return 'GREEN';if(sc>=70)return 'YELLOW';return 'RED';}\nfunction getRice(c,sc,t){if(sc>=85)return 0;var imp=sc<70?3.0:1.5;var eff=t===1?1.0:t===2?1.5:2.0;return Math.round((c*imp*0.8)/eff*10)/10;}\nfunction getTrend(h){if(!h||h.length<2)return 'stable';var d=h[h.length-1]-h[0];if(d>5)return 'improving';if(d<-15)return 'critically degrading';if(d<-8)return 'rapidly degrading';if(d<-3)return 'slowly degrading';return 'stable';}\nfunction getIssue(m){if(m.ctit_median_seconds<6&&m.fraud_rate>0.08)return 'click_injection_fraud_ctit_anomaly';if(m.mapping_error_rate>0.10&&m.postback_delivery_rate<0.85)return 'postback_delivery_drop_and_mapping_errors';if(m.avg_latency_ms>800&&m.mapping_error_rate>0.10)return 'low_delivery_rate_mapping_errors_suspicious_ctit';if(m.avg_latency_ms>500)return 'high_latency_and_mapping_errors';return 'signal_degradation';}\nfunction getOwner(m){if(m.fraud_rate>0.10)return 'Product Partnerships + R&D + Legal review';if(m.mapping_error_rate>0.10)return 'Product Partnerships + R&D';return 'Product Partnerships + Partner';}\nvar RAW=[\n  {partner_name:'Meta',partner_type:'Social Ad Network',tier:1,mutual_customers:4200,score_history:[90,91,91,92,92,93,93,93],current_week:{postback_delivery_rate:0.986,http_2xx_rate:0.993,mapping_error_rate:0.005,missing_click_id_rate:0.008,avg_latency_ms:118,skan_compliance:0.962,fraud_rate:0.009,installs:312000,ctit_median_seconds:38}},\n  {partner_name:'TikTok for Business',partner_type:'Social Video DSP',tier:1,mutual_customers:2800,score_history:[84,83,82,80,78,75,72,70],current_week:{postback_delivery_rate:0.812,http_2xx_rate:0.849,mapping_error_rate:0.114,missing_click_id_rate:0.143,avg_latency_ms:351,skan_compliance:0.681,fraud_rate:0.038,installs:98400,ctit_median_seconds:65}},\n  {partner_name:'The Trade Desk',partner_type:'Programmatic DSP',tier:2,mutual_customers:1100,score_history:[86,87,87,88,88,89,89,90],current_week:{postback_delivery_rate:0.969,http_2xx_rate:0.979,mapping_error_rate:0.011,missing_click_id_rate:0.017,avg_latency_ms:149,skan_compliance:0.905,fraud_rate:0.018,installs:54000,ctit_median_seconds:28}},\n  {partner_name:'Criteo',partner_type:'Retargeting & Re-engagement',tier:2,mutual_customers:890,score_history:[60,57,54,51,49,47,46,44],current_week:{postback_delivery_rate:0.832,http_2xx_rate:0.874,mapping_error_rate:0.084,missing_click_id_rate:0.118,avg_latency_ms:534,skan_compliance:0.518,fraud_rate:0.112,installs:31200,ctit_median_seconds:4}},\n  {partner_name:'Moloco',partner_type:'ML-Driven DSP',tier:2,mutual_customers:720,score_history:[80,79,78,77,76,75,73,72],current_week:{postback_delivery_rate:0.886,http_2xx_rate:0.901,mapping_error_rate:0.062,missing_click_id_rate:0.111,avg_latency_ms:612,skan_compliance:0.758,fraud_rate:0.042,installs:38400,ctit_median_seconds:71}},\n  {partner_name:'Digital Turbine',partner_type:'On-Device Media Network',tier:3,mutual_customers:380,score_history:[63,61,59,57,55,54,53,52],current_week:{postback_delivery_rate:0.749,http_2xx_rate:0.805,mapping_error_rate:0.161,missing_click_id_rate:0.216,avg_latency_ms:878,skan_compliance:0.418,fraud_rate:0.118,installs:14200,ctit_median_seconds:9}}\n];\nvar scored=RAW.map(function(p){var sc=calcScore(p.current_week);var st=getStatus(sc);return{partner_name:p.partner_name,partner_type:p.partner_type,tier:p.tier,mutual_customers:p.mutual_customers,score_history:p.score_history,current_week:p.current_week,score:sc,status:st,rice_score:getRice(p.mutual_customers,sc,p.tier),trend:getTrend(p.score_history),primary_issue:sc<85?getIssue(p.current_week):null,recommended_owner:sc<85?getOwner(p.current_week):null};});\nvar byRice=scored.slice().sort(function(a,b){return b.rice_score-a.rice_score;});\nvar flagged=byRice.filter(function(p){return p.status!=='GREEN';});\nvar revAtRisk=flagged.reduce(function(s,p){return s+(p.mutual_customers*(1-p.score/100)*100);},0);\nvar summary={total_partners:scored.length,healthy:scored.filter(function(p){return p.status==='GREEN';}).length,degrading:scored.filter(function(p){return p.status==='YELLOW';}).length,critical:scored.filter(function(p){return p.status==='RED';}).length,avg_score:Math.round(scored.reduce(function(s,p){return s+p.score;},0)/scored.length*10)/10,partners_flagged:flagged.length,estimated_weekly_revenue_at_risk_usd:Math.round(revAtRisk)};\nvar lines=['You are an AppsFlyer Product Partnerships expert. Analyze these flagged partners and return ONLY a valid JSON array, no markdown, no explanation.',''];\nflagged.forEach(function(p){lines.push('PARTNER: '+p.partner_name+' ('+p.partner_type+', T'+p.tier+') Score:'+p.score+' Status:'+p.status+' RICE:'+p.rice_score+' Customers:'+p.mutual_customers);lines.push('Delivery:'+(p.current_week.postback_delivery_rate*100).toFixed(1)+'% Fraud:'+(p.current_week.fraud_rate*100).toFixed(1)+'% MapErr:'+(p.current_week.mapping_error_rate*100).toFixed(1)+'% CTIT:'+p.current_week.ctit_median_seconds+'s Latency:'+p.current_week.avg_latency_ms+'ms SKAN:'+(p.current_week.skan_compliance*100).toFixed(0)+'% Trend:'+p.trend);lines.push('');});\nlines.push('Each object: priority(1-4) severity(CRITICAL|HIGH|MEDIUM) affected_partner affected_platform main_symptom likely_root_cause business_impact recommended_owner next_steps(4-5 strings array) partner_update_draft(email string). Order by RICE desc. Return ONLY JSON array.');\nreturn [{json:{summary:summary,partners:byRice,flagged:flagged,aiPrompt:lines.join('\\n'),run_timestamp:new Date().toISOString()}}];"
+      }
+    },
+    {
+      "id": "7b362947-1c34-4b30-8a31-57c2d66fa0a6",
+      "name": "AI Triage Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        760,
+        300
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.GROQ_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "llama-3.3-70b-versatile",
+          "max_tokens": 4096,
+          "temperature": 0.3,
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are an AppsFlyer Product Partnerships expert. Return ONLY a valid JSON array with no markdown, no explanation."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.aiPrompt }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "7fe8209b-8fd7-4a11-9cd4-852c1f9c2645",
+      "name": "Build Report Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        300
+      ],
+      "parameters": {
+        "jsCode": "var up=$('Partner Health Scoring Engine').first().json;\nvar triage=[];\ntry{\n  var body=$input.first().json;\n  var content='';\n  if(body&&body.choices&&body.choices[0]&&body.choices[0].message){content=body.choices[0].message.content.trim();}\n  else if(body&&body.content&&body.content[0]){content=body.content[0].text.trim();}\n  else{throw new Error('no content');}\n  var cleaned=content.replace(/^```json\\n?/,'').replace(/^```\\n?/,'').replace(/\\n?```$/,'').trim();\n  triage=JSON.parse(cleaned);\n  if(!Array.isArray(triage))throw new Error('not array');\n}catch(e){\n  triage=up.flagged.map(function(p,i){\n    var sev=p.status==='RED'?'CRITICAL':p.score<75?'HIGH':'MEDIUM';\n    return{priority:i+1,severity:sev,affected_partner:p.partner_name,affected_platform:'iOS + Android',main_symptom:'Score '+p.score+'/100 ('+p.trend+'). Issue: '+(p.primary_issue||'signal degradation').replace(/_/g,' '),likely_root_cause:'Investigation required - review postback delivery, mapping errors, fraud rate.',business_impact:p.mutual_customers+' mutual customers affected. Est ~$'+Math.round(p.mutual_customers*(1-p.score/100)*120)+'/week impact.',recommended_owner:p.recommended_owner||'Product Partnerships',next_steps:['Pull raw postback logs - identify event-level failures','Contact '+p.partner_name+' technical team with evidence','Open R&D ticket if delivery or mapping issue confirmed','Schedule joint remediation call within 5 business days','30-day SLA: if score < 75 escalate to marketplace review'],partner_update_draft:'Hi ['+p.partner_name+' technical contact],\\nOur monitoring flagged your integration. Score: '+p.score+'/100.\\nDelivery: '+(p.current_week.postback_delivery_rate*100).toFixed(1)+'% | Fraud: '+(p.current_week.fraud_rate*100).toFixed(1)+'% | Mapping errors: '+(p.current_week.mapping_error_rate*100).toFixed(1)+'%\\nPlease schedule a technical call this week.\\nBest,\\nAdi Shavit, Product Partnerships Manager, AppsFlyer'};\n  });\n}\nreturn [{json:{run_timestamp:up.run_timestamp,source:'live - n8n + Groq llama-3.3-70b',summary:up.summary,partners:up.partners,triage:triage}}];\n"
+      }
+    },
+    {
+      "id": "8a250430-9284-4bc7-9eb1-50270f1682ad",
+      "name": "Return Live Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        300
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "cd0ba410-486e-485d-8386-42ef745e49e2",
+      "name": "Generate Email Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "jsCode": "var d=$input.first().json,s=d.summary,P=d.partners,T=d.triage;\nvar ts=new Date(d.run_timestamp).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});\nvar K=Math.round(s.estimated_weekly_revenue_at_risk_usd/1e3);\n\n/* ── AppsFlyer brand tokens ── */\nvar AF_VIOLET='#220D4E';\nvar AF_VIOLET2='#2D1463';\nvar AF_TEAL='#00C2FF';\nvar AF_TEAL2='#00A8E0';\nvar AF_GREEN='#00C48C';\nvar AF_YELLOW='#FFB800';\nvar AF_RED='#FF4D4D';\nvar AF_GRAY='#F5F7FA';\nvar AF_BORDER='#E8EDF5';\nvar AF_TEXT='#1A1F36';\nvar AF_MUTED='#8492A6';\n\nfunction scoreColor(v){return v>=85?AF_GREEN:v>=70?AF_YELLOW:AF_RED}\nfunction scoreBg(v){return v>=85?'#E8FDF5':v>=70?'#FFF8E6':'#FFF0F0'}\nfunction statusBadge(v){\n  if(v==='GREEN')return '<span style=\"display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.04em;background:#E8FDF5;color:#00C48C;border:1px solid #B3F0DC;\">HEALTHY</span>';\n  if(v==='YELLOW')return '<span style=\"display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.04em;background:#FFF8E6;color:#FFB800;border:1px solid #FFE08A;\">DEGRADING</span>';\n  return '<span style=\"display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.04em;background:#FFF0F0;color:#FF4D4D;border:1px solid #FFB3B3;\">CRITICAL</span>';\n}\nfunction trendHtml(t){\n  if(t.indexOf('improv')>-1) return '<span style=\"color:'+AF_GREEN+';font-size:11px;font-weight:600;\">&#x2B06; Improving</span>';\n  if(t.indexOf('critic')>-1) return '<span style=\"color:'+AF_RED+';font-size:11px;font-weight:600;\">&#x2B07;&#x2B07; Critical</span>';\n  if(t.indexOf('rapid')>-1) return '<span style=\"color:'+AF_RED+';font-size:11px;font-weight:600;\">&#x2B07; Rapid drop</span>';\n  if(t.indexOf('slow')>-1) return '<span style=\"color:'+AF_YELLOW+';font-size:11px;font-weight:600;\">&#x2198; Slowly down</span>';\n  if(t.indexOf('steady')>-1) return '<span style=\"color:'+AF_YELLOW+';font-size:11px;font-weight:600;\">&#x2198; Steady drop</span>';\n  return '<span style=\"color:'+AF_MUTED+';font-size:11px;\">&#x2192; Stable</span>';\n}\nfunction sevColor(v){return v==='CRITICAL'?AF_RED:v==='HIGH'?'#FF7A00':AF_YELLOW}\nfunction sevBg(v){return v==='CRITICAL'?'#FFF0F0':v==='HIGH'?'#FFF4EC':'#FFF8E6'}\nfunction tierDot(t){return t===1?'<span style=\"background:'+AF_TEAL+';color:#fff;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;margin-right:4px;\">T1</span>':t===2?'<span style=\"background:#7C5CBF;color:#fff;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;margin-right:4px;\">T2</span>':'<span style=\"background:'+AF_MUTED+';color:#fff;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;margin-right:4px;\">T3</span>';}\n\n/* ── Score spark bar ── */\nfunction scoreBar(v){\n  var c=scoreColor(v);\n  return '<table cellpadding=\"0\" cellspacing=\"0\" style=\"display:inline-table;vertical-align:middle;\"><tr>'+\n    '<td><div style=\"width:52px;height:5px;background:'+AF_BORDER+';border-radius:3px;overflow:hidden;\">'+\n    '<div style=\"width:'+Math.min(100,v)+'%;height:100%;background:'+c+';border-radius:3px;\"></div></div></td>'+\n    '<td style=\"padding-left:6px;font-size:12px;font-weight:800;color:'+c+';\">'+v+'</td></tr></table>';\n}\n\n/* ── Mini metric pill ── */\nfunction metric(label,val,unit){\n  return '<td style=\"text-align:center;padding:0 8px;border-right:1px solid '+AF_BORDER+';\">'+\n    '<div style=\"font-size:10px;color:'+AF_MUTED+';margin-bottom:2px;white-space:nowrap;\">'+label+'</div>'+\n    '<div style=\"font-size:12px;font-weight:700;color:'+AF_TEXT+';\">'+val+(unit?'<span style=\"font-size:9px;color:'+AF_MUTED+';\">'+unit+'</span>':'')+'</div></td>';\n}\n\n/* ── Partner rows ── */\nvar pR='';\nfor(var i=0;i<P.length;i++){\n  var p=P[i];\n  var cw=p.current_week||{};\n  var dr=cw.postback_delivery_rate?Math.round(cw.postback_delivery_rate*100)+'%':'—';\n  var fr=cw.fraud_rate?Math.round(cw.fraud_rate*100)+'%':'—';\n  var lat=cw.avg_latency_ms?cw.avg_latency_ms+'ms':'—';\n  var rowBg=i%2===0?'#fff':AF_GRAY;\n  pR+='<tr style=\"background:'+rowBg+';border-bottom:1px solid '+AF_BORDER+';\">'+\n    '<td style=\"padding:10px 14px;vertical-align:middle;\">'+\n      tierDot(p.tier)+\n      '<span style=\"font-size:12px;font-weight:700;color:'+AF_TEXT+';\">'+p.partner_name+'</span><br/>'+\n      '<span style=\"font-size:10px;color:'+AF_MUTED+';\">'+p.partner_type+'</span>'+\n    '</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;\">'+scoreBar(p.score)+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;\">'+statusBadge(p.status)+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;\">'+trendHtml(p.trend)+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;font-size:11px;font-weight:600;color:'+AF_TEXT+';\">'+dr+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;font-size:11px;font-weight:600;color:'+(fr!=='—'&&parseInt(fr)>8?AF_RED:AF_TEXT)+';\">'+fr+'</td>'+\n    '<td style=\"padding:10px 14px;vertical-align:middle;text-align:center;font-size:11px;font-weight:600;color:'+(lat!=='—'&&parseInt(lat)>500?AF_RED:AF_TEXT)+';\">'+lat+'</td>'+\n    '</tr>';\n}\n\n/* ── Triage cards ── */\nvar tR='';\nfor(var j=0;j<T.length;j++){\n  var ti=T[j];\n  var sc=sevColor(ti.severity);\n  var sb=sevBg(ti.severity);\n  var steps='';\n  if(Array.isArray(ti.next_steps)){\n    for(var k=0;k<Math.min(ti.next_steps.length,4);k++){\n      steps+='<tr><td style=\"padding:2px 0 2px 0;vertical-align:top;width:14px;\">'+\n        '<span style=\"display:inline-block;width:5px;height:5px;border-radius:50%;background:'+sc+';margin-top:4px;\"></span></td>'+\n        '<td style=\"padding:2px 0 2px 6px;font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.next_steps[k]+'</td></tr>';\n    }\n  }\n  tR+='<tr><td style=\"padding:0 0 10px 0;\">'+\n    '<div style=\"background:#fff;border-radius:6px;border:1px solid '+AF_BORDER+';overflow:hidden;\">'+\n    /* priority stripe */\n    '<div style=\"background:'+sc+';height:3px;\"></div>'+\n    '<div style=\"padding:12px 16px;\">'+\n    /* header row */\n    '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-bottom:8px;\"><tr>'+\n    '<td>'+\n      '<span style=\"background:'+AF_VIOLET+';color:'+AF_TEAL+';font-size:9px;font-weight:900;padding:2px 7px;border-radius:3px;margin-right:6px;letter-spacing:.04em;\">P'+ti.priority+'</span>'+\n      '<span style=\"background:'+sb+';color:'+sc+';font-size:9px;font-weight:800;padding:2px 7px;border-radius:3px;border:1px solid '+sc+'44;margin-right:8px;letter-spacing:.04em;\">'+ti.severity+'</span>'+\n      '<span style=\"font-size:13px;font-weight:800;color:'+AF_TEXT+';\">'+ti.affected_partner+'</span>'+\n    '</td>'+\n    '<td align=\"right\"><span style=\"font-size:10px;color:'+AF_MUTED+';background:'+AF_GRAY+';padding:2px 7px;border-radius:3px;\">'+ti.affected_platform+'</span></td>'+\n    '</tr></table>'+\n    /* symptom / cause / impact */\n    '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-bottom:8px;\"><tr>'+\n    '<td width=\"33%\" style=\"vertical-align:top;padding-right:8px;\">'+\n      '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;\">Symptom</div>'+\n      '<div style=\"font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.main_symptom+'</div>'+\n    '</td>'+\n    '<td width=\"33%\" style=\"vertical-align:top;padding-right:8px;border-left:1px solid '+AF_BORDER+';padding-left:8px;\">'+\n      '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;\">Root Cause</div>'+\n      '<div style=\"font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.likely_root_cause.substring(0,120)+(ti.likely_root_cause.length>120?'…':'')+'</div>'+\n    '</td>'+\n    '<td width=\"34%\" style=\"vertical-align:top;border-left:1px solid '+AF_BORDER+';padding-left:8px;\">'+\n      '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;\">Business Impact</div>'+\n      '<div style=\"font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.business_impact.substring(0,100)+(ti.business_impact.length>100?'…':'')+'</div>'+\n    '</td>'+\n    '</tr></table>'+\n    /* next steps */\n    '<div style=\"background:'+AF_GRAY+';border-radius:4px;padding:8px 10px;\">'+\n    '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;\">Next Steps</div>'+\n    '<table cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">'+steps+'</table></div>'+\n    /* owner */\n    '<div style=\"margin-top:8px;font-size:10px;color:'+AF_MUTED+';\">&#128100; <b>Owner:</b> '+ti.recommended_owner+'</div>'+\n    '</div></div></td></tr>';\n}\n\n/* ── KPI card helper ── */\nfunction kpiCard(value,label,color,borderColor){\n  return '<td style=\"width:20%;padding:0 6px 0 0;vertical-align:top;\">'+\n    '<div style=\"background:#fff;border-radius:6px;border:1px solid '+AF_BORDER+';border-top:3px solid '+borderColor+';padding:14px 12px;text-align:center;\">'+\n    '<div style=\"font-size:30px;font-weight:900;color:'+color+';line-height:1;\">'+value+'</div>'+\n    '<div style=\"font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.08em;margin-top:5px;\">'+label+'</div>'+\n    '</div></td>';\n}\n\n/* ── Score history mini-bar for top partners ── */\nfunction histBar(history){\n  if(!history||!history.length)return '';\n  var out='<table cellpadding=\"0\" cellspacing=\"0\"><tr>';\n  for(var x=0;x<history.length;x++){\n    var h=history[x];\n    var c=scoreColor(h);\n    out+='<td style=\"padding:0 1px;vertical-align:bottom;\">'+\n      '<div style=\"width:4px;height:'+(h/2)+'px;max-height:50px;background:'+c+';border-radius:1px 1px 0 0;opacity:.7;\"></div>'+\n      '</td>';\n  }\n  return out+'</tr></table>';\n}\n\n/* ══════════════════════════════════════════════\n   FULL EMAIL\n═══════════════════════════════════════════════ */\nvar html='<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width\"/></head>'+\n'<body style=\"margin:0;padding:0;background:'+AF_GRAY+';font-family:\\'Helvetica Neue\\',Arial,sans-serif;-webkit-font-smoothing:antialiased;\">'+\n'<div style=\"max-width:720px;margin:0 auto;padding:20px 12px;\">'+\n\n/* ── HEADER ── */\n'<div style=\"background:linear-gradient(135deg,'+AF_VIOLET+' 0%,'+AF_VIOLET2+' 50%,#1A3A6E 100%);border-radius:8px 8px 0 0;padding:0;\">'+\n  /* top bar */\n  '<div style=\"padding:14px 22px 0 22px;\">'+\n  '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\n  '<td>'+\n    '<span style=\"font-size:20px;font-weight:900;letter-spacing:-.02em;\">'+\n      '<span style=\"color:'+AF_GREEN+';\">Apps</span><span style=\"color:'+AF_TEAL+';\">Flyer</span>'+\n    '</span>'+\n    '<span style=\"color:rgba(255,255,255,.3);margin:0 8px;\">|</span>'+\n    '<span style=\"color:rgba(255,255,255,.85);font-size:13px;font-weight:600;\">Product Partnerships</span>'+\n  '</td>'+\n  '<td align=\"right\">'+\n    '<span style=\"background:rgba(0,194,255,.15);border:1px solid rgba(0,194,255,.3);color:'+AF_TEAL+';font-size:9px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.04em;\">AUTOMATED REPORT</span>'+\n  '</td>'+\n  '</tr></table></div>'+\n  /* title band */\n  '<div style=\"padding:16px 22px 20px 22px;\">'+\n  '<h1 style=\"margin:0;font-size:22px;font-weight:900;color:#fff;letter-spacing:-.03em;\">Partner Signal Quality Cockpit</h1>'+\n  '<p style=\"margin:5px 0 0;font-size:11px;color:rgba(255,255,255,.5);\">&#128337; Generated '+ts+' &nbsp;&#183;&nbsp; &#129302; Powered by Groq llama-3.3-70b</p>'+\n  '</div>'+\n  /* teal accent stripe */\n  '<div style=\"height:3px;background:linear-gradient(90deg,'+AF_TEAL+','+AF_GREEN+',transparent);\"></div>'+\n'</div>'+\n\n/* ── KPI ROW ── */\n'<div style=\"background:'+AF_GRAY+';padding:14px 0;\">'+\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\nkpiCard(s.total_partners,'Partners Monitored',AF_VIOLET,AF_TEAL)+\nkpiCard(s.healthy,'&#9679; Healthy',AF_GREEN,AF_GREEN)+\nkpiCard(s.degrading,'&#9650; Degrading',AF_YELLOW,AF_YELLOW)+\nkpiCard(s.critical,'&#9650; Critical',AF_RED,AF_RED)+\n'<td style=\"width:20%;padding:0;vertical-align:top;\">'+\n  '<div style=\"background:'+AF_VIOLET+';border-radius:6px;padding:14px 12px;text-align:center;\">'+\n  '<div style=\"font-size:22px;font-weight:900;color:'+AF_TEAL+';line-height:1;\">$'+K+'K</div>'+\n  '<div style=\"font-size:9px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.08em;margin-top:5px;\">Revenue at Risk/wk</div>'+\n  '</div></td>'+\n'</tr></table></div>'+\n\n/* ── PARTNER HEALTH TABLE ── */\n'<div style=\"background:#fff;border-radius:6px;border:1px solid '+AF_BORDER+';overflow:hidden;margin-bottom:16px;\">'+\n/* section header */\n'<div style=\"background:'+AF_VIOLET+';padding:10px 16px;\">'+\n  '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\n  '<td><span style=\"font-size:12px;font-weight:800;color:#fff;letter-spacing:.02em;\">&#128202; Portfolio Health Overview</span></td>'+\n  '<td align=\"right\"><span style=\"font-size:10px;color:rgba(255,255,255,.5);\">'+P.length+' partners &nbsp;&#183;&nbsp; week of '+ts+'</span></td>'+\n  '</tr></table>'+\n'</div>'+\n/* table header */\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">'+\n'<tr style=\"background:'+AF_GRAY+';border-bottom:2px solid '+AF_BORDER+';\">'+\n  '<th style=\"padding:8px 14px;text-align:left;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:24%;\">Partner</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:14%;\">Score</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:13%;\">Status</th>'+\n  '<th style=\"padding:8px 10px;text-align:left;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:14%;\">Trend</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:11%;\">Delivery</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:11%;\">Fraud</th>'+\n  '<th style=\"padding:8px 14px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:13%;\">Latency</th>'+\n'</tr>'+\npR+\n'</table></div>'+\n\n/* ── AI TRIAGE QUEUE ── */\n'<div style=\"margin-bottom:16px;\">'+\n'<div style=\"background:'+AF_VIOLET+';border-radius:6px 6px 0 0;padding:10px 16px;\">'+\n  '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\n  '<td><span style=\"font-size:12px;font-weight:800;color:#fff;letter-spacing:.02em;\">&#128680; AI Triage Queue</span></td>'+\n  '<td align=\"right\"><span style=\"background:rgba(0,194,255,.2);color:'+AF_TEAL+';font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;border:1px solid rgba(0,194,255,.3);\">'+T.length+' issues flagged</span></td>'+\n  '</tr></table>'+\n'</div>'+\n'<div style=\"background:'+AF_GRAY+';padding:10px;border:1px solid '+AF_BORDER+';border-top:none;border-radius:0 0 6px 6px;\">'+\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">'+tR+'</table>'+\n'</div></div>'+\n\n/* ── FOOTER ── */\n'<div style=\"background:'+AF_VIOLET+';border-radius:0 0 8px 8px;padding:14px 22px;text-align:center;\">'+\n'<p style=\"margin:0;font-size:11px;\">'+\n  '<span style=\"color:'+AF_GREEN+';font-weight:900;\">Apps</span><span style=\"color:'+AF_TEAL+';font-weight:900;\">Flyer</span>'+\n  '<span style=\"color:rgba(255,255,255,.4);margin:0 6px;\">|</span>'+\n  '<span style=\"color:rgba(255,255,255,.6);\">Product Partnerships</span>'+\n  '<span style=\"color:rgba(255,255,255,.3);margin:0 6px;\">&#183;</span>'+\n  '<span style=\"color:rgba(255,255,255,.6);\">Partner Signal Quality Cockpit</span>'+\n'</p>'+\n'<p style=\"margin:6px 0 0;font-size:9px;color:rgba(255,255,255,.3);\">'+\n  'Avg portfolio score: <b style=\"color:rgba(255,255,255,.6);\">'+s.avg_score+'/100</b>'+\n  ' &nbsp;&#183;&nbsp; '+s.partners_flagged+' partners flagged'+\n  ' &nbsp;&#183;&nbsp; '+ts+\n'</p>'+\n'</div>'+\n\n'</div></body></html>';\n\nvar subj='[AppsFlyer] Partner Signal Report — '+s.critical+' Critical, '+s.degrading+' Degrading · '+ts;\nreturn [{json:{emailHtml:html,emailSubject:subj}}];\n"
+      }
+    },
+    {
+      "id": "cd6717ab-78ef-4ff7-8729-c3b7d7d3f84a",
+      "name": "Send Weekly Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1800,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "adi.masturov@gmail.com",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "html",
+        "message": "={{ $json.emailHtml }}"
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JawHNbvgBUDaUQKI",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "API Trigger": {
+      "main": [
+        [
+          {
+            "node": "Partner Health Scoring Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Partner Health Scoring Engine": {
+      "main": [
+        [
+          {
+            "node": "AI Triage Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Triage Analysis": {
+      "main": [
+        [
+          {
+            "node": "Build Report Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report Data": {
+      "main": [
+        [
+          {
+            "node": "Return Live Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Live Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Generate Email Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Email Report": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "7d4cb356-758d-438b-ba6b-0aa85d6a20ab",
+  "activeVersionId": "7d4cb356-758d-438b-ba6b-0aa85d6a20ab",
+  "versionCounter": 15,
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-10T16:57:22.976Z",
+      "createdAt": "2026-05-10T16:57:22.976Z",
+      "role": "workflow:owner",
+      "workflowId": "TbAF0fdnyYXiqH6v",
+      "projectId": "2rzCE3iK4b7BCFvd",
+      "project": {
+        "updatedAt": "2026-03-20T10:32:39.825Z",
+        "createdAt": "2026-02-26T09:29:41.508Z",
+        "id": "2rzCE3iK4b7BCFvd",
+        "name": "עדי מסטורוב <adi.masturov@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "80d0ed81-41e4-419e-bb54-86044f26b59f"
+      }
+    }
+  ],
+  "tags": [],
+  "activeVersion": {
+    "updatedAt": "2026-05-12T09:10:20.930Z",
+    "createdAt": "2026-05-12T09:10:20.930Z",
+    "versionId": "7d4cb356-758d-438b-ba6b-0aa85d6a20ab",
+    "workflowId": "TbAF0fdnyYXiqH6v",
+    "nodes": [
+      {
+        "id": "4012088a-3f38-44eb-8de2-7dc748603039",
+        "name": "API Trigger",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          240,
+          300
+        ],
+        "webhookId": "af82c3d1-9b4e-4f2a-b1c5-7e3d0f891a62",
+        "parameters": {
+          "httpMethod": "GET",
+          "path": "partner-health-check-v2",
+          "responseMode": "responseNode",
+          "options": {
+            "responseHeaders": {
+              "entries": [
+                {
+                  "name": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "name": "Content-Type",
+                  "value": "application/json"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "29f29a75-f068-417a-95ab-43d9e702d7ae",
+        "name": "Partner Health Scoring Engine",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          500,
+          300
+        ],
+        "parameters": {
+          "jsCode": "function latencyScore(ms){if(ms<200)return 100;if(ms<500)return 80;if(ms<1000)return 50;return 0;}\nfunction calcScore(m){var base=((m.postback_delivery_rate*100)*0.30+(m.http_2xx_rate*100)*0.20+((1-m.mapping_error_rate)*100)*0.15+((1-m.missing_click_id_rate)*100)*0.10+latencyScore(m.avg_latency_ms)*0.10+(m.skan_compliance*100)*0.10+((1-m.fraud_rate)*100)*0.05);var penalty=0;if(m.ctit_median_seconds<6&&m.fraud_rate>0.08)penalty+=30;else if(m.ctit_median_seconds<10&&m.fraud_rate>0.05)penalty+=15;if(m.fraud_rate>0.10)penalty+=15;else if(m.fraud_rate>0.05)penalty+=8;if(m.postback_delivery_rate<0.80)penalty+=10;else if(m.postback_delivery_rate<0.85)penalty+=5;return Math.max(0,Math.round((base-penalty)*10)/10);}\nfunction getStatus(sc){if(sc>=85)return 'GREEN';if(sc>=70)return 'YELLOW';return 'RED';}\nfunction getRice(c,sc,t){if(sc>=85)return 0;var imp=sc<70?3.0:1.5;var eff=t===1?1.0:t===2?1.5:2.0;return Math.round((c*imp*0.8)/eff*10)/10;}\nfunction getTrend(h){if(!h||h.length<2)return 'stable';var d=h[h.length-1]-h[0];if(d>5)return 'improving';if(d<-15)return 'critically degrading';if(d<-8)return 'rapidly degrading';if(d<-3)return 'slowly degrading';return 'stable';}\nfunction getIssue(m){if(m.ctit_median_seconds<6&&m.fraud_rate>0.08)return 'click_injection_fraud_ctit_anomaly';if(m.mapping_error_rate>0.10&&m.postback_delivery_rate<0.85)return 'postback_delivery_drop_and_mapping_errors';if(m.avg_latency_ms>800&&m.mapping_error_rate>0.10)return 'low_delivery_rate_mapping_errors_suspicious_ctit';if(m.avg_latency_ms>500)return 'high_latency_and_mapping_errors';return 'signal_degradation';}\nfunction getOwner(m){if(m.fraud_rate>0.10)return 'Product Partnerships + R&D + Legal review';if(m.mapping_error_rate>0.10)return 'Product Partnerships + R&D';return 'Product Partnerships + Partner';}\nvar RAW=[\n  {partner_name:'Meta',partner_type:'Social Ad Network',tier:1,mutual_customers:4200,score_history:[90,91,91,92,92,93,93,93],current_week:{postback_delivery_rate:0.986,http_2xx_rate:0.993,mapping_error_rate:0.005,missing_click_id_rate:0.008,avg_latency_ms:118,skan_compliance:0.962,fraud_rate:0.009,installs:312000,ctit_median_seconds:38}},\n  {partner_name:'TikTok for Business',partner_type:'Social Video DSP',tier:1,mutual_customers:2800,score_history:[84,83,82,80,78,75,72,70],current_week:{postback_delivery_rate:0.812,http_2xx_rate:0.849,mapping_error_rate:0.114,missing_click_id_rate:0.143,avg_latency_ms:351,skan_compliance:0.681,fraud_rate:0.038,installs:98400,ctit_median_seconds:65}},\n  {partner_name:'The Trade Desk',partner_type:'Programmatic DSP',tier:2,mutual_customers:1100,score_history:[86,87,87,88,88,89,89,90],current_week:{postback_delivery_rate:0.969,http_2xx_rate:0.979,mapping_error_rate:0.011,missing_click_id_rate:0.017,avg_latency_ms:149,skan_compliance:0.905,fraud_rate:0.018,installs:54000,ctit_median_seconds:28}},\n  {partner_name:'Criteo',partner_type:'Retargeting & Re-engagement',tier:2,mutual_customers:890,score_history:[60,57,54,51,49,47,46,44],current_week:{postback_delivery_rate:0.832,http_2xx_rate:0.874,mapping_error_rate:0.084,missing_click_id_rate:0.118,avg_latency_ms:534,skan_compliance:0.518,fraud_rate:0.112,installs:31200,ctit_median_seconds:4}},\n  {partner_name:'Moloco',partner_type:'ML-Driven DSP',tier:2,mutual_customers:720,score_history:[80,79,78,77,76,75,73,72],current_week:{postback_delivery_rate:0.886,http_2xx_rate:0.901,mapping_error_rate:0.062,missing_click_id_rate:0.111,avg_latency_ms:612,skan_compliance:0.758,fraud_rate:0.042,installs:38400,ctit_median_seconds:71}},\n  {partner_name:'Digital Turbine',partner_type:'On-Device Media Network',tier:3,mutual_customers:380,score_history:[63,61,59,57,55,54,53,52],current_week:{postback_delivery_rate:0.749,http_2xx_rate:0.805,mapping_error_rate:0.161,missing_click_id_rate:0.216,avg_latency_ms:878,skan_compliance:0.418,fraud_rate:0.118,installs:14200,ctit_median_seconds:9}}\n];\nvar scored=RAW.map(function(p){var sc=calcScore(p.current_week);var st=getStatus(sc);return{partner_name:p.partner_name,partner_type:p.partner_type,tier:p.tier,mutual_customers:p.mutual_customers,score_history:p.score_history,current_week:p.current_week,score:sc,status:st,rice_score:getRice(p.mutual_customers,sc,p.tier),trend:getTrend(p.score_history),primary_issue:sc<85?getIssue(p.current_week):null,recommended_owner:sc<85?getOwner(p.current_week):null};});\nvar byRice=scored.slice().sort(function(a,b){return b.rice_score-a.rice_score;});\nvar flagged=byRice.filter(function(p){return p.status!=='GREEN';});\nvar revAtRisk=flagged.reduce(function(s,p){return s+(p.mutual_customers*(1-p.score/100)*100);},0);\nvar summary={total_partners:scored.length,healthy:scored.filter(function(p){return p.status==='GREEN';}).length,degrading:scored.filter(function(p){return p.status==='YELLOW';}).length,critical:scored.filter(function(p){return p.status==='RED';}).length,avg_score:Math.round(scored.reduce(function(s,p){return s+p.score;},0)/scored.length*10)/10,partners_flagged:flagged.length,estimated_weekly_revenue_at_risk_usd:Math.round(revAtRisk)};\nvar lines=['You are an AppsFlyer Product Partnerships expert. Analyze these flagged partners and return ONLY a valid JSON array, no markdown, no explanation.',''];\nflagged.forEach(function(p){lines.push('PARTNER: '+p.partner_name+' ('+p.partner_type+', T'+p.tier+') Score:'+p.score+' Status:'+p.status+' RICE:'+p.rice_score+' Customers:'+p.mutual_customers);lines.push('Delivery:'+(p.current_week.postback_delivery_rate*100).toFixed(1)+'% Fraud:'+(p.current_week.fraud_rate*100).toFixed(1)+'% MapErr:'+(p.current_week.mapping_error_rate*100).toFixed(1)+'% CTIT:'+p.current_week.ctit_median_seconds+'s Latency:'+p.current_week.avg_latency_ms+'ms SKAN:'+(p.current_week.skan_compliance*100).toFixed(0)+'% Trend:'+p.trend);lines.push('');});\nlines.push('Each object: priority(1-4) severity(CRITICAL|HIGH|MEDIUM) affected_partner affected_platform main_symptom likely_root_cause business_impact recommended_owner next_steps(4-5 strings array) partner_update_draft(email string). Order by RICE desc. Return ONLY JSON array.');\nreturn [{json:{summary:summary,partners:byRice,flagged:flagged,aiPrompt:lines.join('\\n'),run_timestamp:new Date().toISOString()}}];"
+        }
+      },
+      {
+        "id": "7b362947-1c34-4b30-8a31-57c2d66fa0a6",
+        "name": "AI Triage Analysis",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4,
+        "position": [
+          760,
+          300
+        ],
+        "continueOnFail": true,
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.groq.com/openai/v1/chat/completions",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Authorization",
+                "value": "={{ 'Bearer ' + $env.GROQ_API_KEY }}"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "sendBody": true,
+          "contentType": "json",
+          "body": {
+            "model": "llama-3.3-70b-versatile",
+            "max_tokens": 4096,
+            "temperature": 0.3,
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AppsFlyer Product Partnerships expert. Return ONLY a valid JSON array with no markdown, no explanation."
+              },
+              {
+                "role": "user",
+                "content": "={{ $json.aiPrompt }}"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 60000
+          }
+        }
+      },
+      {
+        "id": "7fe8209b-8fd7-4a11-9cd4-852c1f9c2645",
+        "name": "Build Report Data",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1020,
+          300
+        ],
+        "parameters": {
+          "jsCode": "var up=$('Partner Health Scoring Engine').first().json;\nvar triage=[];\ntry{\n  var body=$input.first().json;\n  var content='';\n  if(body&&body.choices&&body.choices[0]&&body.choices[0].message){content=body.choices[0].message.content.trim();}\n  else if(body&&body.content&&body.content[0]){content=body.content[0].text.trim();}\n  else{throw new Error('no content');}\n  var cleaned=content.replace(/^```json\\n?/,'').replace(/^```\\n?/,'').replace(/\\n?```$/,'').trim();\n  triage=JSON.parse(cleaned);\n  if(!Array.isArray(triage))throw new Error('not array');\n}catch(e){\n  triage=up.flagged.map(function(p,i){\n    var sev=p.status==='RED'?'CRITICAL':p.score<75?'HIGH':'MEDIUM';\n    return{priority:i+1,severity:sev,affected_partner:p.partner_name,affected_platform:'iOS + Android',main_symptom:'Score '+p.score+'/100 ('+p.trend+'). Issue: '+(p.primary_issue||'signal degradation').replace(/_/g,' '),likely_root_cause:'Investigation required - review postback delivery, mapping errors, fraud rate.',business_impact:p.mutual_customers+' mutual customers affected. Est ~$'+Math.round(p.mutual_customers*(1-p.score/100)*120)+'/week impact.',recommended_owner:p.recommended_owner||'Product Partnerships',next_steps:['Pull raw postback logs - identify event-level failures','Contact '+p.partner_name+' technical team with evidence','Open R&D ticket if delivery or mapping issue confirmed','Schedule joint remediation call within 5 business days','30-day SLA: if score < 75 escalate to marketplace review'],partner_update_draft:'Hi ['+p.partner_name+' technical contact],\\nOur monitoring flagged your integration. Score: '+p.score+'/100.\\nDelivery: '+(p.current_week.postback_delivery_rate*100).toFixed(1)+'% | Fraud: '+(p.current_week.fraud_rate*100).toFixed(1)+'% | Mapping errors: '+(p.current_week.mapping_error_rate*100).toFixed(1)+'%\\nPlease schedule a technical call this week.\\nBest,\\nAdi Shavit, Product Partnerships Manager, AppsFlyer'};\n  });\n}\nreturn [{json:{run_timestamp:up.run_timestamp,source:'live - n8n + Groq llama-3.3-70b',summary:up.summary,partners:up.partners,triage:triage}}];\n"
+        }
+      },
+      {
+        "id": "8a250430-9284-4bc7-9eb1-50270f1682ad",
+        "name": "Return Live Dashboard",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.1,
+        "position": [
+          1280,
+          300
+        ],
+        "parameters": {
+          "respondWith": "firstIncomingItem",
+          "options": {}
+        }
+      },
+      {
+        "id": "cd0ba410-486e-485d-8386-42ef745e49e2",
+        "name": "Generate Email Report",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1540,
+          300
+        ],
+        "parameters": {
+          "jsCode": "var d=$input.first().json,s=d.summary,P=d.partners,T=d.triage;\nvar ts=new Date(d.run_timestamp).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});\nvar K=Math.round(s.estimated_weekly_revenue_at_risk_usd/1e3);\n\n/* ── AppsFlyer brand tokens ── */\nvar AF_VIOLET='#220D4E';\nvar AF_VIOLET2='#2D1463';\nvar AF_TEAL='#00C2FF';\nvar AF_TEAL2='#00A8E0';\nvar AF_GREEN='#00C48C';\nvar AF_YELLOW='#FFB800';\nvar AF_RED='#FF4D4D';\nvar AF_GRAY='#F5F7FA';\nvar AF_BORDER='#E8EDF5';\nvar AF_TEXT='#1A1F36';\nvar AF_MUTED='#8492A6';\n\nfunction scoreColor(v){return v>=85?AF_GREEN:v>=70?AF_YELLOW:AF_RED}\nfunction scoreBg(v){return v>=85?'#E8FDF5':v>=70?'#FFF8E6':'#FFF0F0'}\nfunction statusBadge(v){\n  if(v==='GREEN')return '<span style=\"display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.04em;background:#E8FDF5;color:#00C48C;border:1px solid #B3F0DC;\">HEALTHY</span>';\n  if(v==='YELLOW')return '<span style=\"display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.04em;background:#FFF8E6;color:#FFB800;border:1px solid #FFE08A;\">DEGRADING</span>';\n  return '<span style=\"display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.04em;background:#FFF0F0;color:#FF4D4D;border:1px solid #FFB3B3;\">CRITICAL</span>';\n}\nfunction trendHtml(t){\n  if(t.indexOf('improv')>-1) return '<span style=\"color:'+AF_GREEN+';font-size:11px;font-weight:600;\">&#x2B06; Improving</span>';\n  if(t.indexOf('critic')>-1) return '<span style=\"color:'+AF_RED+';font-size:11px;font-weight:600;\">&#x2B07;&#x2B07; Critical</span>';\n  if(t.indexOf('rapid')>-1) return '<span style=\"color:'+AF_RED+';font-size:11px;font-weight:600;\">&#x2B07; Rapid drop</span>';\n  if(t.indexOf('slow')>-1) return '<span style=\"color:'+AF_YELLOW+';font-size:11px;font-weight:600;\">&#x2198; Slowly down</span>';\n  if(t.indexOf('steady')>-1) return '<span style=\"color:'+AF_YELLOW+';font-size:11px;font-weight:600;\">&#x2198; Steady drop</span>';\n  return '<span style=\"color:'+AF_MUTED+';font-size:11px;\">&#x2192; Stable</span>';\n}\nfunction sevColor(v){return v==='CRITICAL'?AF_RED:v==='HIGH'?'#FF7A00':AF_YELLOW}\nfunction sevBg(v){return v==='CRITICAL'?'#FFF0F0':v==='HIGH'?'#FFF4EC':'#FFF8E6'}\nfunction tierDot(t){return t===1?'<span style=\"background:'+AF_TEAL+';color:#fff;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;margin-right:4px;\">T1</span>':t===2?'<span style=\"background:#7C5CBF;color:#fff;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;margin-right:4px;\">T2</span>':'<span style=\"background:'+AF_MUTED+';color:#fff;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;margin-right:4px;\">T3</span>';}\n\n/* ── Score spark bar ── */\nfunction scoreBar(v){\n  var c=scoreColor(v);\n  return '<table cellpadding=\"0\" cellspacing=\"0\" style=\"display:inline-table;vertical-align:middle;\"><tr>'+\n    '<td><div style=\"width:52px;height:5px;background:'+AF_BORDER+';border-radius:3px;overflow:hidden;\">'+\n    '<div style=\"width:'+Math.min(100,v)+'%;height:100%;background:'+c+';border-radius:3px;\"></div></div></td>'+\n    '<td style=\"padding-left:6px;font-size:12px;font-weight:800;color:'+c+';\">'+v+'</td></tr></table>';\n}\n\n/* ── Mini metric pill ── */\nfunction metric(label,val,unit){\n  return '<td style=\"text-align:center;padding:0 8px;border-right:1px solid '+AF_BORDER+';\">'+\n    '<div style=\"font-size:10px;color:'+AF_MUTED+';margin-bottom:2px;white-space:nowrap;\">'+label+'</div>'+\n    '<div style=\"font-size:12px;font-weight:700;color:'+AF_TEXT+';\">'+val+(unit?'<span style=\"font-size:9px;color:'+AF_MUTED+';\">'+unit+'</span>':'')+'</div></td>';\n}\n\n/* ── Partner rows ── */\nvar pR='';\nfor(var i=0;i<P.length;i++){\n  var p=P[i];\n  var cw=p.current_week||{};\n  var dr=cw.postback_delivery_rate?Math.round(cw.postback_delivery_rate*100)+'%':'—';\n  var fr=cw.fraud_rate?Math.round(cw.fraud_rate*100)+'%':'—';\n  var lat=cw.avg_latency_ms?cw.avg_latency_ms+'ms':'—';\n  var rowBg=i%2===0?'#fff':AF_GRAY;\n  pR+='<tr style=\"background:'+rowBg+';border-bottom:1px solid '+AF_BORDER+';\">'+\n    '<td style=\"padding:10px 14px;vertical-align:middle;\">'+\n      tierDot(p.tier)+\n      '<span style=\"font-size:12px;font-weight:700;color:'+AF_TEXT+';\">'+p.partner_name+'</span><br/>'+\n      '<span style=\"font-size:10px;color:'+AF_MUTED+';\">'+p.partner_type+'</span>'+\n    '</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;\">'+scoreBar(p.score)+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;\">'+statusBadge(p.status)+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;\">'+trendHtml(p.trend)+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;font-size:11px;font-weight:600;color:'+AF_TEXT+';\">'+dr+'</td>'+\n    '<td style=\"padding:10px 10px;vertical-align:middle;text-align:center;font-size:11px;font-weight:600;color:'+(fr!=='—'&&parseInt(fr)>8?AF_RED:AF_TEXT)+';\">'+fr+'</td>'+\n    '<td style=\"padding:10px 14px;vertical-align:middle;text-align:center;font-size:11px;font-weight:600;color:'+(lat!=='—'&&parseInt(lat)>500?AF_RED:AF_TEXT)+';\">'+lat+'</td>'+\n    '</tr>';\n}\n\n/* ── Triage cards ── */\nvar tR='';\nfor(var j=0;j<T.length;j++){\n  var ti=T[j];\n  var sc=sevColor(ti.severity);\n  var sb=sevBg(ti.severity);\n  var steps='';\n  if(Array.isArray(ti.next_steps)){\n    for(var k=0;k<Math.min(ti.next_steps.length,4);k++){\n      steps+='<tr><td style=\"padding:2px 0 2px 0;vertical-align:top;width:14px;\">'+\n        '<span style=\"display:inline-block;width:5px;height:5px;border-radius:50%;background:'+sc+';margin-top:4px;\"></span></td>'+\n        '<td style=\"padding:2px 0 2px 6px;font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.next_steps[k]+'</td></tr>';\n    }\n  }\n  tR+='<tr><td style=\"padding:0 0 10px 0;\">'+\n    '<div style=\"background:#fff;border-radius:6px;border:1px solid '+AF_BORDER+';overflow:hidden;\">'+\n    /* priority stripe */\n    '<div style=\"background:'+sc+';height:3px;\"></div>'+\n    '<div style=\"padding:12px 16px;\">'+\n    /* header row */\n    '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-bottom:8px;\"><tr>'+\n    '<td>'+\n      '<span style=\"background:'+AF_VIOLET+';color:'+AF_TEAL+';font-size:9px;font-weight:900;padding:2px 7px;border-radius:3px;margin-right:6px;letter-spacing:.04em;\">P'+ti.priority+'</span>'+\n      '<span style=\"background:'+sb+';color:'+sc+';font-size:9px;font-weight:800;padding:2px 7px;border-radius:3px;border:1px solid '+sc+'44;margin-right:8px;letter-spacing:.04em;\">'+ti.severity+'</span>'+\n      '<span style=\"font-size:13px;font-weight:800;color:'+AF_TEXT+';\">'+ti.affected_partner+'</span>'+\n    '</td>'+\n    '<td align=\"right\"><span style=\"font-size:10px;color:'+AF_MUTED+';background:'+AF_GRAY+';padding:2px 7px;border-radius:3px;\">'+ti.affected_platform+'</span></td>'+\n    '</tr></table>'+\n    /* symptom / cause / impact */\n    '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-bottom:8px;\"><tr>'+\n    '<td width=\"33%\" style=\"vertical-align:top;padding-right:8px;\">'+\n      '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;\">Symptom</div>'+\n      '<div style=\"font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.main_symptom+'</div>'+\n    '</td>'+\n    '<td width=\"33%\" style=\"vertical-align:top;padding-right:8px;border-left:1px solid '+AF_BORDER+';padding-left:8px;\">'+\n      '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;\">Root Cause</div>'+\n      '<div style=\"font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.likely_root_cause.substring(0,120)+(ti.likely_root_cause.length>120?'…':'')+'</div>'+\n    '</td>'+\n    '<td width=\"34%\" style=\"vertical-align:top;border-left:1px solid '+AF_BORDER+';padding-left:8px;\">'+\n      '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;\">Business Impact</div>'+\n      '<div style=\"font-size:10px;color:#4A5568;line-height:1.4;\">'+ti.business_impact.substring(0,100)+(ti.business_impact.length>100?'…':'')+'</div>'+\n    '</td>'+\n    '</tr></table>'+\n    /* next steps */\n    '<div style=\"background:'+AF_GRAY+';border-radius:4px;padding:8px 10px;\">'+\n    '<div style=\"font-size:9px;font-weight:700;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;\">Next Steps</div>'+\n    '<table cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">'+steps+'</table></div>'+\n    /* owner */\n    '<div style=\"margin-top:8px;font-size:10px;color:'+AF_MUTED+';\">&#128100; <b>Owner:</b> '+ti.recommended_owner+'</div>'+\n    '</div></div></td></tr>';\n}\n\n/* ── KPI card helper ── */\nfunction kpiCard(value,label,color,borderColor){\n  return '<td style=\"width:20%;padding:0 6px 0 0;vertical-align:top;\">'+\n    '<div style=\"background:#fff;border-radius:6px;border:1px solid '+AF_BORDER+';border-top:3px solid '+borderColor+';padding:14px 12px;text-align:center;\">'+\n    '<div style=\"font-size:30px;font-weight:900;color:'+color+';line-height:1;\">'+value+'</div>'+\n    '<div style=\"font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;letter-spacing:.08em;margin-top:5px;\">'+label+'</div>'+\n    '</div></td>';\n}\n\n/* ── Score history mini-bar for top partners ── */\nfunction histBar(history){\n  if(!history||!history.length)return '';\n  var out='<table cellpadding=\"0\" cellspacing=\"0\"><tr>';\n  for(var x=0;x<history.length;x++){\n    var h=history[x];\n    var c=scoreColor(h);\n    out+='<td style=\"padding:0 1px;vertical-align:bottom;\">'+\n      '<div style=\"width:4px;height:'+(h/2)+'px;max-height:50px;background:'+c+';border-radius:1px 1px 0 0;opacity:.7;\"></div>'+\n      '</td>';\n  }\n  return out+'</tr></table>';\n}\n\n/* ══════════════════════════════════════════════\n   FULL EMAIL\n═══════════════════════════════════════════════ */\nvar html='<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width\"/></head>'+\n'<body style=\"margin:0;padding:0;background:'+AF_GRAY+';font-family:\\'Helvetica Neue\\',Arial,sans-serif;-webkit-font-smoothing:antialiased;\">'+\n'<div style=\"max-width:720px;margin:0 auto;padding:20px 12px;\">'+\n\n/* ── HEADER ── */\n'<div style=\"background:linear-gradient(135deg,'+AF_VIOLET+' 0%,'+AF_VIOLET2+' 50%,#1A3A6E 100%);border-radius:8px 8px 0 0;padding:0;\">'+\n  /* top bar */\n  '<div style=\"padding:14px 22px 0 22px;\">'+\n  '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\n  '<td>'+\n    '<span style=\"font-size:20px;font-weight:900;letter-spacing:-.02em;\">'+\n      '<span style=\"color:'+AF_GREEN+';\">Apps</span><span style=\"color:'+AF_TEAL+';\">Flyer</span>'+\n    '</span>'+\n    '<span style=\"color:rgba(255,255,255,.3);margin:0 8px;\">|</span>'+\n    '<span style=\"color:rgba(255,255,255,.85);font-size:13px;font-weight:600;\">Product Partnerships</span>'+\n  '</td>'+\n  '<td align=\"right\">'+\n    '<span style=\"background:rgba(0,194,255,.15);border:1px solid rgba(0,194,255,.3);color:'+AF_TEAL+';font-size:9px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.04em;\">AUTOMATED REPORT</span>'+\n  '</td>'+\n  '</tr></table></div>'+\n  /* title band */\n  '<div style=\"padding:16px 22px 20px 22px;\">'+\n  '<h1 style=\"margin:0;font-size:22px;font-weight:900;color:#fff;letter-spacing:-.03em;\">Partner Signal Quality Cockpit</h1>'+\n  '<p style=\"margin:5px 0 0;font-size:11px;color:rgba(255,255,255,.5);\">&#128337; Generated '+ts+' &nbsp;&#183;&nbsp; &#129302; Powered by Groq llama-3.3-70b</p>'+\n  '</div>'+\n  /* teal accent stripe */\n  '<div style=\"height:3px;background:linear-gradient(90deg,'+AF_TEAL+','+AF_GREEN+',transparent);\"></div>'+\n'</div>'+\n\n/* ── KPI ROW ── */\n'<div style=\"background:'+AF_GRAY+';padding:14px 0;\">'+\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\nkpiCard(s.total_partners,'Partners Monitored',AF_VIOLET,AF_TEAL)+\nkpiCard(s.healthy,'&#9679; Healthy',AF_GREEN,AF_GREEN)+\nkpiCard(s.degrading,'&#9650; Degrading',AF_YELLOW,AF_YELLOW)+\nkpiCard(s.critical,'&#9650; Critical',AF_RED,AF_RED)+\n'<td style=\"width:20%;padding:0;vertical-align:top;\">'+\n  '<div style=\"background:'+AF_VIOLET+';border-radius:6px;padding:14px 12px;text-align:center;\">'+\n  '<div style=\"font-size:22px;font-weight:900;color:'+AF_TEAL+';line-height:1;\">$'+K+'K</div>'+\n  '<div style=\"font-size:9px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.08em;margin-top:5px;\">Revenue at Risk/wk</div>'+\n  '</div></td>'+\n'</tr></table></div>'+\n\n/* ── PARTNER HEALTH TABLE ── */\n'<div style=\"background:#fff;border-radius:6px;border:1px solid '+AF_BORDER+';overflow:hidden;margin-bottom:16px;\">'+\n/* section header */\n'<div style=\"background:'+AF_VIOLET+';padding:10px 16px;\">'+\n  '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\n  '<td><span style=\"font-size:12px;font-weight:800;color:#fff;letter-spacing:.02em;\">&#128202; Portfolio Health Overview</span></td>'+\n  '<td align=\"right\"><span style=\"font-size:10px;color:rgba(255,255,255,.5);\">'+P.length+' partners &nbsp;&#183;&nbsp; week of '+ts+'</span></td>'+\n  '</tr></table>'+\n'</div>'+\n/* table header */\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">'+\n'<tr style=\"background:'+AF_GRAY+';border-bottom:2px solid '+AF_BORDER+';\">'+\n  '<th style=\"padding:8px 14px;text-align:left;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:24%;\">Partner</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:14%;\">Score</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:13%;\">Status</th>'+\n  '<th style=\"padding:8px 10px;text-align:left;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:14%;\">Trend</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:11%;\">Delivery</th>'+\n  '<th style=\"padding:8px 10px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:11%;\">Fraud</th>'+\n  '<th style=\"padding:8px 14px;text-align:center;font-size:9px;color:'+AF_MUTED+';text-transform:uppercase;font-weight:700;letter-spacing:.06em;width:13%;\">Latency</th>'+\n'</tr>'+\npR+\n'</table></div>'+\n\n/* ── AI TRIAGE QUEUE ── */\n'<div style=\"margin-bottom:16px;\">'+\n'<div style=\"background:'+AF_VIOLET+';border-radius:6px 6px 0 0;padding:10px 16px;\">'+\n  '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>'+\n  '<td><span style=\"font-size:12px;font-weight:800;color:#fff;letter-spacing:.02em;\">&#128680; AI Triage Queue</span></td>'+\n  '<td align=\"right\"><span style=\"background:rgba(0,194,255,.2);color:'+AF_TEAL+';font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;border:1px solid rgba(0,194,255,.3);\">'+T.length+' issues flagged</span></td>'+\n  '</tr></table>'+\n'</div>'+\n'<div style=\"background:'+AF_GRAY+';padding:10px;border:1px solid '+AF_BORDER+';border-top:none;border-radius:0 0 6px 6px;\">'+\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">'+tR+'</table>'+\n'</div></div>'+\n\n/* ── FOOTER ── */\n'<div style=\"background:'+AF_VIOLET+';border-radius:0 0 8px 8px;padding:14px 22px;text-align:center;\">'+\n'<p style=\"margin:0;font-size:11px;\">'+\n  '<span style=\"color:'+AF_GREEN+';font-weight:900;\">Apps</span><span style=\"color:'+AF_TEAL+';font-weight:900;\">Flyer</span>'+\n  '<span style=\"color:rgba(255,255,255,.4);margin:0 6px;\">|</span>'+\n  '<span style=\"color:rgba(255,255,255,.6);\">Product Partnerships</span>'+\n  '<span style=\"color:rgba(255,255,255,.3);margin:0 6px;\">&#183;</span>'+\n  '<span style=\"color:rgba(255,255,255,.6);\">Partner Signal Quality Cockpit</span>'+\n'</p>'+\n'<p style=\"margin:6px 0 0;font-size:9px;color:rgba(255,255,255,.3);\">'+\n  'Avg portfolio score: <b style=\"color:rgba(255,255,255,.6);\">'+s.avg_score+'/100</b>'+\n  ' &nbsp;&#183;&nbsp; '+s.partners_flagged+' partners flagged'+\n  ' &nbsp;&#183;&nbsp; '+ts+\n'</p>'+\n'</div>'+\n\n'</div></body></html>';\n\nvar subj='[AppsFlyer] Partner Signal Report — '+s.critical+' Critical, '+s.degrading+' Degrading · '+ts;\nreturn [{json:{emailHtml:html,emailSubject:subj}}];\n"
+        }
+      },
+      {
+        "id": "cd6717ab-78ef-4ff7-8729-c3b7d7d3f84a",
+        "name": "Send Weekly Report",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2.1,
+        "position": [
+          1800,
+          300
+        ],
+        "parameters": {
+          "resource": "message",
+          "operation": "send",
+          "sendTo": "adi.masturov@gmail.com",
+          "subject": "={{ $json.emailSubject }}",
+          "emailType": "html",
+          "message": "={{ $json.emailHtml }}"
+        },
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "JawHNbvgBUDaUQKI",
+            "name": "Gmail account"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "API Trigger": {
+        "main": [
+          [
+            {
+              "node": "Partner Health Scoring Engine",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Partner Health Scoring Engine": {
+        "main": [
+          [
+            {
+              "node": "AI Triage Analysis",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "AI Triage Analysis": {
+        "main": [
+          [
+            {
+              "node": "Build Report Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Report Data": {
+        "main": [
+          [
+            {
+              "node": "Return Live Dashboard",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Return Live Dashboard": {
+        "main": [
+          [
+            {
+              "node": "Generate Email Report",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Generate Email Report": {
+        "main": [
+          [
+            {
+              "node": "Send Weekly Report",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "עדי מסטורוב",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "workflowPublishHistory": [
+      {
+        "createdAt": "2026-05-12T09:10:20.980Z",
+        "id": 151,
+        "workflowId": "TbAF0fdnyYXiqH6v",
+        "versionId": "7d4cb356-758d-438b-ba6b-0aa85d6a20ab",
+        "event": "activated",
+        "userId": "80d0ed81-41e4-419e-bb54-86044f26b59f"
+      },
+      {
+        "createdAt": "2026-05-12T09:10:20.968Z",
+        "id": 150,
+        "workflowId": "TbAF0fdnyYXiqH6v",
+        "versionId": "7d4cb356-758d-438b-ba6b-0aa85d6a20ab",
+        "event": "deactivated",
+        "userId": "80d0ed81-41e4-419e-bb54-86044f26b59f"
+      }
+    ]
+  }
+}
