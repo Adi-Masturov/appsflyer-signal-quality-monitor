@@ -1,0 +1,30 @@
+{
+  "partner": "appsflyer_main",
+  "overall_health": 87,
+  "health_status": "HEALTHY",
+  "run_timestamp": "2026-05-25T08:00:00.000Z",
+  "component_scores": {
+    "postback_delivery": 95,
+    "http_2xx_rate": 98,
+    "mapping_accuracy": 97,
+    "click_id_coverage": 99,
+    "latency": 100,
+    "skan_compliance": 94,
+    "fraud_rate": 99
+  },
+  "metrics": {
+    "postback_delivery_rate": 0.95,
+    "http_2xx_rate": 0.98,
+    "mapping_error_rate": 0.03,
+    "missing_click_id_rate": 0.01,
+    "avg_latency_ms": 142,
+    "skan_compliance": 0.94,
+    "fraud_rate": 0.008,
+    "ctit_median_seconds": 9.2
+  },
+  "assessment": "Partner integration is performing well across all key metrics. Minor improvement opportunity in SKAN compliance.",
+  "recommendations": [
+    "SKAN compliance at 94% — review unmapped event schema for iOS 14.5+ postbacks",
+    "Consider caching postback retries to improve delivery rate to 98%+"
+  ]
+}
